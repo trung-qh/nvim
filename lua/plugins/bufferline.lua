@@ -1,23 +1,34 @@
-local function close_buffer()
-  local buf = vim.api.nvim_get_current_buf()
+local function close_buffer(buf)
+  buf = buf or vim.api.nvim_get_current_buf()
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return
+  end
   if vim.bo[buf].modified then
     vim.notify("Buffer has unsaved changes. Save first or use :bd!", vim.log.levels.WARN)
     return
   end
 
-  local listed = vim.tbl_filter(function(b)
-    return b ~= buf and vim.api.nvim_buf_is_valid(b) and vim.bo[b].buflisted
-  end, vim.api.nvim_list_bufs())
+  local wins = vim.fn.win_findbuf(buf)
+  if #wins > 0 then
+    local listed = vim.tbl_filter(function(b)
+      return b ~= buf and vim.api.nvim_buf_is_valid(b) and vim.bo[b].buflisted
+    end, vim.api.nvim_list_bufs())
 
-  if #listed > 0 then
-    vim.cmd("BufferLineCyclePrev")
-  else
-    vim.cmd("enew")
-  end
+    local replacement
+    if #listed > 0 then
+      if vim.api.nvim_get_current_buf() == buf then
+        vim.cmd("BufferLineCyclePrev")
+        replacement = vim.api.nvim_get_current_buf()
+      else
+        replacement = listed[1]
+      end
+    else
+      replacement = vim.api.nvim_create_buf(true, false)
+    end
 
-  local replacement = vim.api.nvim_get_current_buf()
-  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
-    vim.api.nvim_win_set_buf(win, replacement)
+    for _, win in ipairs(wins) do
+      vim.api.nvim_win_set_buf(win, replacement)
+    end
   end
 
   vim.api.nvim_buf_delete(buf, { force = false })
@@ -32,13 +43,15 @@ return {
     { "<S-Left>", "<cmd>BufferLineCyclePrev<cr>", desc = "Previous buffer" },
     { "<S-Right>", "<cmd>BufferLineCycleNext<cr>", desc = "Next buffer" },
     { "<leader>bp", "<cmd>BufferLineTogglePin<cr>", desc = "Pin buffer" },
-    { "<leader>bd", close_buffer, desc = "Close buffer" },
+    { "<leader>bd", function() close_buffer() end, desc = "Close buffer" },
     { "<leader>bo", "<cmd>BufferLineCloseOthers<cr>", desc = "Close other buffers" },
   },
   opts = {
     options = {
       diagnostics = "nvim_lsp",
-      show_buffer_close_icons = false,
+      close_command = close_buffer,
+      right_mouse_command = close_buffer,
+      show_buffer_close_icons = true,
       show_close_icon = false,
       offsets = {
         {
@@ -59,6 +72,9 @@ return {
       tab_separator_selected = { fg = "#16161e", bg = "#292e42" },
       buffer_visible = { fg = "#a9b1d6", bg = "#1f2335" },
       buffer_selected = { fg = "#c0caf5", bg = "#292e42", bold = true, italic = false },
+      close_button = { fg = "#565f89", bg = "#1f2335" },
+      close_button_visible = { fg = "#a9b1d6", bg = "#1f2335" },
+      close_button_selected = { fg = "#c0caf5", bg = "#292e42" },
       separator = { fg = "#16161e", bg = "#1f2335" },
       separator_visible = { fg = "#16161e", bg = "#1f2335" },
       separator_selected = { fg = "#16161e", bg = "#292e42" },
